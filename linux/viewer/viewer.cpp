@@ -4,6 +4,7 @@
 #include <QKeyEvent>
 #include <QLabel>
 #include <QPointer>
+#include <QResizeEvent>
 #include <QPushButton>
 #include <QTimer>
 #include <QWebEngineFullScreenRequest>
@@ -27,32 +28,7 @@ Viewer::Viewer(const QUrl &url) : peer(url) {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
-    bar = new QWidget(this);
-    auto *row = new QHBoxLayout(bar);
-    row->setContentsMargins(14, 7, 12, 7);
-    row->setSpacing(12);
-    bar->setStyleSheet(R"(
-        QWidget { background: #161a21; color: #d8e0ee; font-size: 13px; }
-        QPushButton { background: #303744; border-radius: 5px; padding: 6px 12px; }
-        QPushButton:hover { background: #414b5e; }
-        QPushButton:checked { background: #275a51; color: #b5ffdf; }
-        QPushButton:disabled { color: #8993a1; }
-    )");
-    row->addWidget(new QLabel(peer.host(), bar));
-    status = new QLabel(bar);
-    row->addWidget(status);
-    row->addStretch();
-    row->addWidget(new QLabel("Release  Ctrl + Alt + Super + Esc", bar));
-    toggle = new QPushButton("Capture Input", bar);
-    toggle->setObjectName("capture");
-    toggle->setCheckable(true);
-    toggle->setEnabled(shortcuts.supported());
-    toggle->setFocusPolicy(Qt::NoFocus);
-    row->addWidget(toggle);
-    expand = new QPushButton(bar);
-    expand->setObjectName("fullscreen");
-    expand->setFocusPolicy(Qt::NoFocus);
-    row->addWidget(expand);
+    buildBar();
     layout->addWidget(bar);
     web = new QWebEngineView(this);
     web->setContextMenuPolicy(Qt::NoContextMenu);
@@ -86,12 +62,15 @@ Viewer::Viewer(const QUrl &url) : peer(url) {
         updateBar();
     });
     connect(web, &QWebEngineView::loadStarted, this, [this] {
+        stopped = false;
         toggle->setChecked(false);
         fullscreen(false);
+        updateBar();
     });
     connect(web, &QWebEngineView::renderProcessTerminated, this, [this] {
+        stopped = true;
         toggle->setChecked(false);
-        status->setText("Viewer stopped");
+        updateBar();
     });
     auto *timer = new QTimer(this);
     connect(timer, &QTimer::timeout, this, &Viewer::poll);
@@ -117,15 +96,99 @@ void Viewer::fullscreen(bool on) {
     updateBar();
 }
 
+void Viewer::buildBar() {
+    bar = new QWidget(this);
+    bar->setObjectName("viewerBar");
+    bar->setFixedHeight(32);
+    bar->setStyleSheet(R"(
+        #viewerBar { background: #111317; border-bottom: 1px solid #25282e; }
+        QLabel, QPushButton { color: #d3d7de; font-size: 12px; background: transparent; }
+        QLabel#host { font-weight: 600; }
+        QLabel#hint { color: #9ca4b1; font-size: 11px; }
+        QPushButton { border: none; border-radius: 5px; padding: 0 8px; }
+        QPushButton:hover { background: #262a31; color: white; }
+        QPushButton:checked { background: #2a2926; color: #e8c68e; }
+        QPushButton:checked:hover { background: #3e362a; }
+        QPushButton:disabled { color: #8993a1; }
+        #divider { background: #333740; }
+    )");
+    auto *row = new QHBoxLayout(bar);
+    row->setContentsMargins(11, 0, 4, 0);
+    row->setSpacing(6);
+
+    auto *monitor = new QLabel(bar);
+    monitor->setPixmap(QIcon(":/viewer/icons/monitor.svg").pixmap(QSize(16, 16), devicePixelRatioF()));
+    row->addWidget(monitor);
+    host = new QLabel(bar);
+    host->setObjectName("host");
+    host->setTextFormat(Qt::PlainText);
+    host->setToolTip(peer.authority());
+    host->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    row->addWidget(host, 1);
+    hint = new QLabel(bar);
+    hint->setObjectName("hint");
+    row->addWidget(hint);
+
+    toggle = new QPushButton(bar);
+    toggle->setObjectName("capture");
+    toggle->setCheckable(true);
+    toggle->setIconSize(QSize(20, 16));
+    toggle->setIcon(QIcon(":/viewer/icons/keyboard.svg"));
+    row->addWidget(toggle);
+    auto *divider = new QWidget(bar);
+    divider->setObjectName("divider");
+    divider->setFixedSize(1, 14);
+    row->addWidget(divider);
+    expand = new QPushButton(bar);
+    expand->setObjectName("fullscreen");
+    expand->setIconSize(QSize(16, 16));
+    expand->setFixedWidth(28);
+    row->addWidget(expand);
+    for (auto *button : {toggle, expand}) {
+        button->setFixedHeight(24);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setCursor(Qt::PointingHandCursor);
+    }
+}
+
+void Viewer::resizeEvent(QResizeEvent *event) {
+    QWidget::resizeEvent(event);
+    updateBar();
+}
+
 void Viewer::updateBar() {
     const bool captured = shortcuts.active();
     bar->setVisible(!full || !captured);
-    expand->setText(full ? "Exit full screen" : "Full screen");
-    status->setText(!shortcuts.supported()  ? "Capture unavailable"
-                    : !toggle->isChecked()  ? "Local shortcuts"
-                    : captured              ? "Capturing"
-                    : shortcuts.requested() ? "Waiting for compositor"
-                                            : "Paused · click the remote desktop");
+    const QString action = full ? "Exit full screen" : "Full screen";
+    if (expand->accessibleName() != action) {
+        expand->setIcon(QIcon(full ? ":/viewer/icons/collapse.svg" : ":/viewer/icons/expand.svg"));
+        expand->setAccessibleName(action);
+        expand->setToolTip(action);
+    }
+
+    const bool enabled = shortcuts.supported() && !stopped;
+    toggle->setEnabled(enabled);
+    const QString releaseKeys = "Release  Ctrl + Alt + Super + Esc";
+    QString label = "Capture input";
+    QString help = "Send desktop shortcuts to the remote machine";
+    QString detail;
+    if (!enabled) {
+        label = stopped ? "Viewer stopped" : "Capture unavailable";
+        help = stopped ? "Reconnect to the remote desktop" : "Wayland shortcut inhibition is unavailable";
+    } else if (toggle->isChecked()) {
+        label = captured ? "Capturing" : shortcuts.requested() ? "Waiting" : "Paused";
+        detail = captured ? releaseKeys : shortcuts.requested() ? "Waiting for compositor"
+                                                               : "Click the remote desktop";
+        help = "Turn off keyboard capture";
+    }
+    if (toggle->text() != label) {
+        toggle->setText(label);
+        toggle->setStyleSheet(captured ? "QPushButton { background: #193833; color: #97ebce; }"
+                                         "QPushButton:hover { background: #245048; }" : "");
+    }
+    toggle->setToolTip(enabled ? help + "\n" + releaseKeys : help);
+    hint->setText(detail);
+    hint->setVisible(width() >= 600 && !detail.isEmpty());
 }
 
 void Viewer::release() {
@@ -139,6 +202,11 @@ void Viewer::release() {
 }
 
 bool Viewer::eventFilter(QObject *object, QEvent *event) {
+    if (object == host && event->type() == QEvent::Resize) {
+        // The full address stays in the window title and the hostname tooltip.
+        const auto name = peer.host().endsWith(".ts.net") ? peer.host().section('.', 0, 0) : peer.host();
+        host->setText(host->fontMetrics().elidedText(name, Qt::ElideRight, host->width()));
+    }
     if (object == this && (event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Hide))
         release();
     if (toggle->isChecked() && isActiveWindow() &&

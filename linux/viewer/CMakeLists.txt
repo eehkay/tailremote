@@ -1,4 +1,4 @@
-find_package(Qt6 6.9 REQUIRED COMPONENTS GuiPrivate WebEngineWidgets)
+find_package(Qt6 6.9 REQUIRED COMPONENTS GuiPrivate WebEngineWidgets Svg)
 
 set(xml "${WAYLAND_PROTOCOLS_DIR}/unstable/keyboard-shortcuts-inhibit/keyboard-shortcuts-inhibit-unstable-v1.xml")
 add_custom_command(
@@ -13,6 +13,9 @@ target_compile_options(viewer_core PRIVATE -Wall -Wextra)
 target_include_directories(viewer_core PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(viewer_core PUBLIC Qt6::WebEngineWidgets
                       PRIVATE Qt6::GuiPrivate PkgConfig::WAYLAND_CLIENT)
+
+qt_add_resources(viewer_core viewer_icons PREFIX "/viewer" FILES
+  icons/monitor.svg icons/keyboard.svg icons/expand.svg icons/collapse.svg)
 
 add_executable(tailremote-viewer main.cpp)
 set_target_properties(tailremote-viewer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")

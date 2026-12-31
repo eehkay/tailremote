@@ -4,6 +4,7 @@
 #include <memory>
 #include <QApplication>
 #include <QLabel>
+#include <QLayout>
 #include <QPushButton>
 #include <QTest>
 #include <QWebEngineSettings>
@@ -24,12 +25,12 @@ static bool evaluate(QWebEnginePage *page, const QString &script) {
 }
 
 int main(int argc, char **argv) {
-    const QUrl peer("https://workstation.example.test:7443");
+    const QUrl peer("https://workstation.example.ts.net:7443");
     CHECK(validPeer(peer));
-    CHECK(!validPeer(QUrl("http://workstation.example.test:7443")));
-    CHECK(!validPeer(QUrl("https://user@workstation.example.test")));
+    CHECK(!validPeer(QUrl("http://workstation.example.ts.net:7443")));
+    CHECK(!validPeer(QUrl("https://user@workstation.example.ts.net")));
     CHECK(!validPeer(QUrl("file:///etc/hosts")));
-    CHECK(!samePeer(peer, QUrl("https://workstation.example.test:7444/")));
+    CHECK(!samePeer(peer, QUrl("https://workstation.example.ts.net:7444/")));
     CHECK(!samePeer(peer, QUrl("https://other.example.test:7443/")));
     CHECK(samePeer(peer, peer.resolved(QUrl("/app.js"))));
     if (argc != 2 || QString(argv[1]) != "--wayland") return 0;
@@ -42,13 +43,24 @@ int main(int argc, char **argv) {
     auto *toggle = viewer.findChild<QPushButton *>("capture");
     auto *expand = viewer.findChild<QPushButton *>("fullscreen");
     CHECK(toggle && expand && web);
-    auto status = [&viewer](const QString &text) {
-        for (auto *label : viewer.findChildren<QLabel *>())
-            if (label->text().startsWith(text)) return true;
-        return false;
+    auto *bar = viewer.findChild<QWidget *>("viewerBar");
+    auto *host = viewer.findChild<QLabel *>("host");
+    auto *hint = viewer.findChild<QLabel *>("hint");
+    CHECK(bar && host && hint);
+    auto status = [toggle](const QString &text) { return toggle->text() == text; };
+    auto preview = [&](const QString &name) {
+        bar->layout()->activate();
+        const auto path = qEnvironmentVariable("VIEWER_TEST_PREVIEW");
+        if (!path.isEmpty()) bar->grab().save(path + "/" + name + ".png");
     };
     CHECK(QTest::qWaitForWindowActive(&viewer, 3000));
     CHECK(toggle->isEnabled() && !toggle->isChecked());
+    CHECK(bar->height() == 32 && !hint->isVisible());
+    CHECK(host->text() == "workstation" && host->toolTip() == peer.authority());
+    CHECK(!toggle->icon().isNull() && !expand->icon().isNull());
+    CHECK(expand->accessibleName() == "Full screen" && status("Capture input"));
+    CHECK(toggle->toolTip().contains("Ctrl + Alt + Super + Esc"));
+    preview("idle");
     // Swap in an offline document rather than navigating to a real host.
     auto *page = new QWebEnginePage(web);
     web->setPage(page);
@@ -78,6 +90,11 @@ int main(int argc, char **argv) {
     CHECK(evaluate(page, "stage.focus(); document.activeElement === stage"));
     toggle->click();
     CHECK(QTest::qWaitFor([&] { return status("Capturing"); }, 2500));
+    CHECK(hint->isVisible() == (viewer.width() >= 600));
+    CHECK(hint->text().contains("Ctrl + Alt + Super + Esc"));
+    preview("capturing");
+    CHECK(!hint->isVisible() || hint->width() >= hint->sizeHint().width());
+    CHECK(toggle->width() >= toggle->sizeHint().width());
     auto *focus = QApplication::focusWidget();
     CHECK(focus);
     QKeyEvent down(QEvent::KeyPress, Qt::Key_1, Qt::MetaModifier, 10, '1', 64, "1");
@@ -87,6 +104,7 @@ int main(int argc, char **argv) {
     CHECK(QTest::qWaitFor([&] { return evaluate(page, "workspace"); }, 1200));
     CHECK(evaluate(page, "document.querySelector('input').focus(); true"));
     CHECK(QTest::qWaitFor([&] { return status("Paused"); }, 1200));
+    preview("paused");
     CHECK(evaluate(page, "released"));
     CHECK(evaluate(page, "stage.focus(); true"));
     CHECK(QTest::qWaitFor([&] { return status("Capturing"); }, 1200));
@@ -102,8 +120,8 @@ int main(int argc, char **argv) {
     CHECK(QTest::qWaitFor([&] { return viewer.isFullScreen() && !toggle->isVisible(); }, 1500));
     QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape,
                     Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
-    CHECK(!toggle->isChecked() && status("Local shortcuts"));
-    CHECK(toggle->isVisible());
+    CHECK(!toggle->isChecked() && status("Capture input"));
+    CHECK(toggle->isVisible() && expand->accessibleName() == "Exit full screen");
     expand->click();
     CHECK(QTest::qWaitFor([&] { return !viewer.isFullScreen(); }, 1200));
     toggle->click();

@@ -18,11 +18,13 @@ class Viewer : public QWidget {
     void connectToPeer();
 
   protected:
+    void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *object, QEvent *event) override;
 
   private:
     void poll();
     void release();
+    void buildBar();
     void updateBar();
     void fullscreen(bool on);
 
@@ -30,10 +32,12 @@ class Viewer : public QWidget {
     Shortcuts shortcuts;
     QWidget *bar;
     QWebEngineView *web;
-    QLabel *status;
+    QLabel *host;
+    QLabel *hint;
     QPushButton *toggle;
     QPushButton *expand;
     QElapsedTimer freshness;
+    bool stopped = false;
     bool pending = false;
     bool full = false;
 };

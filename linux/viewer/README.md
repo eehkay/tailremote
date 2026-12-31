@@ -5,17 +5,19 @@ This branch adds a native Wayland window to the Linux hub. The window embeds the
 ## Try it
 
 1. Open **TailRemote Omarchy** and select a trusted HTTPS peer on your tailnet.
-2. Turn on **Capture Input**, click the remote desktop and wait for **Capturing**. Try **Super + Space** for the remote Omarchy menu or **Super + 1** for the first workspace.
-3. Use **Full screen** on the native bar. The bar hides during fullscreen capture.
-4. Press **Ctrl + Alt + Super + Esc** to turn capture off and reveal the bar. Click **Exit full screen** to return to a window.
+2. Turn on **Capture input**, click the remote desktop and wait for **Capturing**. Try **Super + Space** for the remote Omarchy menu or **Super + 1** for the first workspace.
+3. Use the fullscreen icon on the right end of the bar. The bar hides during fullscreen capture.
+4. Press **Ctrl + Alt + Super + Esc** to turn capture off and reveal the bar. Click the icon again to return to a window.
+
+Hover over a device name to see its full address. The capture button shows its current state. In narrow windows, hover over the button to see the release shortcut.
 
 Capture starts off in every new window. The switch controls shortcut routing. Ordinary keyboard and mouse input still go to the focused remote desktop when the switch is off. To disconnect, close the viewer.
 
-When enabled, capture pauses while the window is inactive, the desktop loses focus, a dialog opens or video pauses. It resumes when the remote desktop is focused and playing again. The compositor can reserve individual shortcuts. **Waiting for compositor** means Wayland has yet to grant the request. **Capture unavailable** means the viewer could not find the shortcut inhibition protocol.
+When enabled, capture pauses while the window is inactive, the desktop loses focus, a dialog opens or video pauses. It resumes when the remote desktop is focused and playing again. The compositor can reserve individual shortcuts. **Waiting** means Wayland has yet to grant the request. **Capture unavailable** means the viewer could not find the shortcut inhibition protocol.
 
 ## Build and install on Omarchy
 
-Use the standard [Linux build dependencies](../README.md#build-from-source) plus a C++17 compiler, Qt 6 with matching private GUI headers, Qt Wayland and Qt WebEngine with H.264 WebRTC support. The tested Arch packages include `qt6-base`, `qt6-wayland`, `qt6-webengine` and `wayland-protocols`. Rebuild after Qt upgrades because the Wayland surface accessor uses Qt private headers.
+Use the standard [Linux build dependencies](../README.md#build-from-source) plus a C++17 compiler, Qt 6 with matching private GUI headers, Qt Wayland and Qt WebEngine with H.264 WebRTC support. The tested Arch packages include `qt6-base`, `qt6-wayland`, `qt6-svg`, `qt6-webengine` and `wayland-protocols`. Rebuild after Qt upgrades because the Wayland surface accessor uses Qt private headers.
 
 From the repository root, run the following commands as your own user.
 
