@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+app="$HOME/.local/lib/tailremote-omarchy"
+if [ "$#" -eq 0 ]; then
+    exec "$app/tailremote" panel --no-tray
+fi
+exec "$app/tailremote-viewer" "$@"

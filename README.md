@@ -1,3 +1,5 @@
+> **Omarchy viewer fork** · [Install and use native shortcut capture](linux/viewer/README.md). This branch adds an optional Wayland viewer to the Linux hub.
+
 <div align="center">
 
 <br />

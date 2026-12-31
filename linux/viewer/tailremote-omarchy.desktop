@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TailRemote Omarchy
+Comment=Connect to a remote desktop with Wayland keyboard capture
+Exec=tailremote-omarchy
+Icon=tailremote
+Terminal=false
+Categories=Network;RemoteAccess;

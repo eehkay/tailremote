@@ -45,8 +45,31 @@ void tr_panel_open_default_browser(const char *url) {
     (void)tr_proc_spawn_detached(argv, getenv("WAYLAND_DISPLAY") != NULL ? unset_display : NULL);
 }
 
+#ifdef TR_NATIVE_VIEWER
+// Only use the viewer installed alongside this build of the Hub.
+static bool launch_native_viewer(const char *url) {
+    if (strncmp(url, "https://", 8) || !getenv("WAYLAND_DISPLAY") ||
+        getenv("TAILREMOTE_USE_BROWSER")) return false;
+    char path[PATH_MAX];
+    ssize_t len = readlink("/proc/self/exe", path, sizeof(path));
+    if (len <= 0 || (size_t)len >= sizeof(path)) return false;
+    path[len] = 0;
+    char *name = strrchr(path, '/');
+    if (!name) return false;
+    name++;
+    if ((size_t)(name - path) + sizeof("tailremote-viewer") > sizeof(path)) return false;
+    memcpy(name, "tailremote-viewer", sizeof("tailremote-viewer"));
+    if (access(path, X_OK)) return false;
+    const char *argv[] = { path, url, NULL };
+    return tr_proc_spawn_detached_check(argv, NULL, 150) == 0;
+}
+#endif
+
 static void launch_peer_url(const char *url) {
     if (!is_valid_http_url(url)) return;
+#ifdef TR_NATIVE_VIEWER
+    if (launch_native_viewer(url)) return;
+#endif
     char url_buf[300];
     snprintf(url_buf, sizeof(url_buf), "%s", url);
 

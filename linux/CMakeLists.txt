@@ -301,6 +301,16 @@ if(TR_HAS_XDG_ACTIVATION)
 endif()
 
 include(CTest)
+
+option(TR_NATIVE_VIEWER "Open HTTPS peers in the Qt Wayland viewer" OFF)
+if(TR_NATIVE_VIEWER)
+  enable_language(CXX)
+  add_subdirectory(viewer)
+  set_property(SOURCE src/panel/tr_panel_peer_actions.c APPEND PROPERTY
+               COMPILE_DEFINITIONS TR_NATIVE_VIEWER=1)
+  add_dependencies(tailremote tailremote-viewer)
+endif()
+
 if(BUILD_TESTING)
   add_executable(test_media_clock ../tests/media/media_clock_contract.c)
   target_include_directories(test_media_clock PRIVATE "${TR_SHARED_DIR}")
