@@ -6,12 +6,12 @@ This branch adds a native Wayland window to the Linux hub. The window embeds the
 
 1. Open **TailRemote Omarchy** and select a trusted HTTPS peer on your tailnet.
 2. Turn on **Capture input**, click the remote desktop and wait for **Capturing**. Try **Super + Space** for the remote Omarchy menu or **Super + 1** for the first workspace.
-3. Use the fullscreen icon on the right end of the bar. The bar hides during fullscreen capture.
-4. Press **Ctrl + Alt + Super + Esc** to turn capture off and reveal the bar. Click the icon again to return to a window.
+3. Use the fullscreen icon beside **×**. During fullscreen capture, hover at the top-right edge for a moment to reveal the bar.
+4. Click **×** to disconnect and close the viewer, even with capture on. To release the keyboard and keep the session open, press **Ctrl + Alt + Super + Esc**.
 
 Hover over a device name to see its full address. The capture button shows its current state. In narrow windows, hover over the button to see the release shortcut.
 
-Capture starts off in every new window. The switch controls shortcut routing. Ordinary keyboard and mouse input still go to the focused remote desktop when the switch is off. To disconnect, close the viewer.
+Capture starts off in every new window. The switch controls shortcut routing. Ordinary keyboard and mouse input still go to the focused remote desktop when the switch is off.
 
 When enabled, capture pauses while the window is inactive, the desktop loses focus, a dialog opens or video pauses. It resumes when the remote desktop is focused and playing again. The compositor can reserve individual shortcuts. **Waiting** means Wayland has yet to grant the request. **Capture unavailable** means the viewer could not find the shortcut inhibition protocol.
 
@@ -42,9 +42,10 @@ To use the regular browser for this launch, run `TAILREMOTE_USE_BROWSER=1 tailre
 cmake --build .build/omarchy -j3
 ctest --test-dir .build/omarchy --output-on-failure
 .build/omarchy/viewer/test_viewer --wayland
+.build/omarchy/viewer/test_viewer --wayland --fullscreen-close
 ```
 
-Keep the test window focused until it closes. The last command uses a local canvas stream, requests a real Wayland shortcut inhibitor, sends a simulated Super + 1 within Qt and checks the browser event. It also checks H.264 receiver support, text fields, video pause, dialogs, fullscreen, emergency release and hiding the window. It never opens a remote session.
+Keep the test window focused until it closes. The two Wayland runs each use a local canvas stream, request a real Wayland shortcut inhibitor, send a simulated Super + 1 within Qt and check the browser event. They also check H.264 receiver support, text fields, video pause, dialogs, fullscreen, emergency release and closing the captured viewer in windowed and fullscreen modes. Neither opens a remote session.
 
 For a two-machine check, observe which machine changes workspaces, try opening the remote terminal with **Super + Enter**, then release capture and confirm **Super + Space** opens the local menu. Test both windowed and fullscreen operation.
 

@@ -9,6 +9,7 @@
 #include <QTest>
 #include <QWebEngineSettings>
 #include <QWebEngineView>
+#include <QWindow>
 
 #define CHECK(condition)                                                                               \
     do {                                                                                               \
@@ -33,7 +34,7 @@ int main(int argc, char **argv) {
     CHECK(!samePeer(peer, QUrl("https://workstation.example.ts.net:7444/")));
     CHECK(!samePeer(peer, QUrl("https://other.example.test:7443/")));
     CHECK(samePeer(peer, peer.resolved(QUrl("/app.js"))));
-    if (argc != 2 || QString(argv[1]) != "--wayland") return 0;
+    if (argc < 2 || QString(argv[1]) != "--wayland") return 0;
 
     QApplication app(argc, argv);
     Viewer viewer(peer);
@@ -42,7 +43,8 @@ int main(int argc, char **argv) {
     auto *web = viewer.findChild<QWebEngineView *>();
     auto *toggle = viewer.findChild<QPushButton *>("capture");
     auto *expand = viewer.findChild<QPushButton *>("fullscreen");
-    CHECK(toggle && expand && web);
+    auto *dismiss = viewer.findChild<QPushButton *>("closeViewer");
+    CHECK(toggle && expand && web && dismiss);
     auto *bar = viewer.findChild<QWidget *>("viewerBar");
     auto *host = viewer.findChild<QLabel *>("host");
     auto *hint = viewer.findChild<QLabel *>("hint");
@@ -56,6 +58,9 @@ int main(int argc, char **argv) {
     CHECK(QTest::qWaitForWindowActive(&viewer, 3000));
     CHECK(toggle->isEnabled() && !toggle->isChecked());
     CHECK(bar->height() == 32 && !hint->isVisible());
+    CHECK(dismiss->isVisible() && dismiss->focusPolicy() == Qt::NoFocus);
+    CHECK(!dismiss->icon().isNull() && dismiss->accessibleName() == "Close viewer");
+    CHECK(dismiss->x() > expand->x() && dismiss->geometry().right() < bar->width());
     CHECK(host->text() == "workstation" && host->toolTip() == peer.authority());
     CHECK(!toggle->icon().isNull() && !expand->icon().isNull());
     CHECK(expand->accessibleName() == "Full screen" && status("Capture input"));
@@ -118,6 +123,13 @@ int main(int argc, char **argv) {
     CHECK(QTest::qWaitFor([&] { return status("Capturing"); }, 1200));
     expand->click();
     CHECK(QTest::qWaitFor([&] { return viewer.isFullScreen() && !toggle->isVisible(); }, 1500));
+    const auto edge = [&] { return QPoint(viewer.width() - 15, 1); };
+    CHECK(QTest::qWaitFor([&] { return web->height() == viewer.height(); }, 1200));
+    QTest::mouseMove(viewer.windowHandle(), edge());
+    CHECK(QTest::qWaitFor([&] { return dismiss->isVisible(); }, 1200));
+    CHECK(status("Capturing") && web->height() == viewer.height());
+    QTest::mouseMove(viewer.windowHandle(), QPoint(120, 120));
+    CHECK(QTest::qWaitFor([&] { return !dismiss->isVisible(); }, 1200));
     QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape,
                     Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
     CHECK(!toggle->isChecked() && status("Capture input"));
@@ -126,8 +138,19 @@ int main(int argc, char **argv) {
     CHECK(QTest::qWaitFor([&] { return !viewer.isFullScreen(); }, 1200));
     toggle->click();
     CHECK(QTest::qWaitFor([&] { return status("Capturing"); }, 1200));
-    viewer.hide();
-    CHECK(status("Paused"));
-    puts("Wayland capture, H.264, Super+1, pause, fullscreen, emergency release and hide passed");
+    if (app.arguments().contains("--fullscreen-close")) {
+        expand->click();
+        CHECK(QTest::qWaitFor([&] { return viewer.isFullScreen() && !bar->isVisible(); }, 1200));
+        QTest::mouseMove(viewer.windowHandle(), edge());
+        CHECK(QTest::qWaitFor([&] { return dismiss->isVisible(); }, 1200));
+    }
+    CHECK(dismiss->isVisible() && status("Capturing"));
+    const auto closeAt = dismiss->mapTo(&viewer, dismiss->rect().center());
+    QTest::mouseMove(viewer.windowHandle(), closeAt);
+    CHECK(QTest::qWaitFor([&] { return dismiss->underMouse(); }, 800));
+    preview("close");
+    QTest::mouseClick(viewer.windowHandle(), Qt::LeftButton, Qt::NoModifier, closeAt);
+    CHECK(!viewer.isVisible() && !toggle->isChecked() && status("Capture input"));
+    puts("Wayland capture, H.264, Super+1, pause, fullscreen, emergency release and close passed");
     return 0;
 }

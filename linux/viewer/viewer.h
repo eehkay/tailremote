@@ -5,6 +5,7 @@
 #include <QUrl>
 
 class QLabel;
+class QTimer;
 class QPushButton;
 class QWebEngineView;
 
@@ -31,6 +32,8 @@ class Viewer : public QWidget {
     const QUrl peer;
     Shortcuts shortcuts;
     QWidget *bar;
+    QTimer *revealTimer;
+    bool revealed = false;
     QWebEngineView *web;
     QLabel *host;
     QLabel *hint;

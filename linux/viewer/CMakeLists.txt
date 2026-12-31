@@ -15,7 +15,7 @@ target_link_libraries(viewer_core PUBLIC Qt6::WebEngineWidgets
                       PRIVATE Qt6::GuiPrivate PkgConfig::WAYLAND_CLIENT)
 
 qt_add_resources(viewer_core viewer_icons PREFIX "/viewer" FILES
-  icons/monitor.svg icons/keyboard.svg icons/expand.svg icons/collapse.svg)
+  icons/monitor.svg icons/keyboard.svg icons/expand.svg icons/collapse.svg icons/close.svg)
 
 add_executable(tailremote-viewer main.cpp)
 set_target_properties(tailremote-viewer PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")

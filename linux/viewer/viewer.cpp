@@ -3,6 +3,8 @@
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMouseEvent>
+#include <QWindow>
 #include <QPointer>
 #include <QResizeEvent>
 #include <QPushButton>
@@ -28,13 +30,12 @@ Viewer::Viewer(const QUrl &url) : peer(url) {
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
-    buildBar();
-    layout->addWidget(bar);
     web = new QWebEngineView(this);
     web->setContextMenuPolicy(Qt::NoContextMenu);
     web->settings()->setAttribute(QWebEngineSettings::PlaybackRequiresUserGesture, false);
     web->settings()->setAttribute(QWebEngineSettings::FullScreenSupportEnabled, true);
     layout->addWidget(web, 1);
+    buildBar();
     auto *page = web->page();
     connect(page, &QWebEnginePage::navigationRequested, this,
             [this](QWebEngineNavigationRequest &request) {
@@ -110,6 +111,8 @@ void Viewer::buildBar() {
         QPushButton:checked { background: #2a2926; color: #e8c68e; }
         QPushButton:checked:hover { background: #3e362a; }
         QPushButton:disabled { color: #8993a1; }
+        #closeViewer:hover { background: #b53745; }
+        #closeViewer:pressed { background: #902b36; }
         #divider { background: #333740; }
     )");
     auto *row = new QHBoxLayout(bar);
@@ -144,7 +147,27 @@ void Viewer::buildBar() {
     expand->setIconSize(QSize(16, 16));
     expand->setFixedWidth(28);
     row->addWidget(expand);
-    for (auto *button : {toggle, expand}) {
+    auto *dismiss = new QPushButton(bar);
+    dismiss->setObjectName("closeViewer");
+    dismiss->setAccessibleName("Close viewer");
+    dismiss->setToolTip("Close viewer and disconnect");
+    dismiss->setIcon(QIcon(":/viewer/icons/close.svg"));
+    dismiss->setIconSize(QSize(16, 16));
+    dismiss->setFixedWidth(28);
+    row->addWidget(dismiss);
+    connect(dismiss, &QPushButton::clicked, this, [this] {
+        toggle->setChecked(false);
+        close();
+    });
+
+    revealTimer = new QTimer(this);
+    revealTimer->setSingleShot(true);
+    revealTimer->setInterval(300);
+    connect(revealTimer, &QTimer::timeout, this, [this] {
+        revealed = true;
+        updateBar();
+    });
+    for (auto *button : {toggle, expand, dismiss}) {
         button->setFixedHeight(24);
         button->setFocusPolicy(Qt::NoFocus);
         button->setCursor(Qt::PointingHandCursor);
@@ -158,12 +181,20 @@ void Viewer::resizeEvent(QResizeEvent *event) {
 
 void Viewer::updateBar() {
     const bool captured = shortcuts.active();
-    bar->setVisible(!full || !captured);
+    // Overlay the toolbar during fullscreen capture so revealing it never resizes the stream.
+    const bool overlay = full && captured;
+    if (!overlay) {
+        revealTimer->stop();
+        revealed = false;
+    }
+    layout()->setContentsMargins(0, overlay ? 0 : bar->height(), 0, 0);
+    bar->setGeometry(0, 0, width(), bar->height());
+    bar->setVisible(!overlay || revealed);
     const QString action = full ? "Exit full screen" : "Full screen";
     if (expand->accessibleName() != action) {
         expand->setIcon(QIcon(full ? ":/viewer/icons/collapse.svg" : ":/viewer/icons/expand.svg"));
         expand->setAccessibleName(action);
-        expand->setToolTip(action);
+        expand->setToolTip(full ? action : action + "\nHover at the top-right edge to reveal controls");
     }
 
     const bool enabled = shortcuts.supported() && !stopped;
@@ -202,6 +233,22 @@ void Viewer::release() {
 }
 
 bool Viewer::eventFilter(QObject *object, QEvent *event) {
+    if (full && shortcuts.active() && object == windowHandle()) {
+        if (event->type() == QEvent::MouseMove) {
+            auto *mouse = static_cast<QMouseEvent *>(event);
+            const auto pos = mouse->position();
+            if (revealed && pos.y() > bar->height() + 6 && !mouse->buttons()) {
+                revealed = false;
+                updateBar();
+            } else if (!revealed && !mouse->buttons() && pos.x() >= width() - 96 && pos.y() < 5) {
+                if (!revealTimer->isActive()) revealTimer->start();
+            } else {
+                revealTimer->stop();
+            }
+        } else if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::Leave) {
+            revealTimer->stop();
+        }
+    }
     if (object == host && event->type() == QEvent::Resize) {
         // The full address stays in the window title and the hostname tooltip.
         const auto name = peer.host().endsWith(".ts.net") ? peer.host().section('.', 0, 0) : peer.host();
